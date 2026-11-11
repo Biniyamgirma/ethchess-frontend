@@ -4,6 +4,8 @@ import { createColumnHelper } from "@tanstack/react-table";
 import {
   BadgeCheck,
   Ban,
+  KeyRound,
+  Link2Off,
   MoreHorizontal,
   Trash2,
   UserRoundSearch,
@@ -12,6 +14,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { MemberDetailsDialog } from "@/components/members/member-details-dialog";
+import { ResetMemberPasswordDialog } from "@/components/members/reset-member-password-dialog";
+import { UnlinkMemberTelegramDialog } from "@/components/members/unlink-member-telegram-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -31,6 +35,10 @@ const column = createColumnHelper<Member>();
 
 export default function MembersPage() {
   const [memberDetailsId, setMemberDetailsId] = useState<string | null>(null);
+  const [passwordResetMember, setPasswordResetMember] = useState<Member | null>(
+    null,
+  );
+  const [unlinkDialogOpen, setUnlinkDialogOpen] = useState(false);
   const members = useMembers();
   const actions = useMemberActions();
   const adminAccess = useQuery({
@@ -136,6 +144,12 @@ export default function MembersPage() {
                   View member details
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  onClick={() => setPasswordResetMember(member)}
+                >
+                  <KeyRound />
+                  Reset password
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   onClick={() =>
                     actions.block.mutate({
                       id: member.id,
@@ -209,6 +223,14 @@ export default function MembersPage() {
       <PageHeader
         title="Members"
         description="The people who make EthChess what it is. Keep them playing."
+        action={
+          canManageMembers ? (
+            <Button variant="outline" onClick={() => setUnlinkDialogOpen(true)}>
+              <Link2Off />
+              Unlink Telegram
+            </Button>
+          ) : undefined
+        }
       />
       {adminAccess.isError ? (
         <p
@@ -232,6 +254,18 @@ export default function MembersPage() {
         onOpenChange={(open) => {
           if (!open) setMemberDetailsId(null);
         }}
+      />
+      <ResetMemberPasswordDialog
+        member={passwordResetMember}
+        open={passwordResetMember !== null}
+        onOpenChange={(open) => {
+          if (!open) setPasswordResetMember(null);
+        }}
+      />
+      <UnlinkMemberTelegramDialog
+        members={members.data}
+        open={unlinkDialogOpen}
+        onOpenChange={setUnlinkDialogOpen}
       />
     </div>
   );

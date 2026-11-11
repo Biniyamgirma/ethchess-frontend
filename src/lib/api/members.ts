@@ -42,3 +42,23 @@ export async function removeMember(id: string) {
   );
   return response.data.data;
 }
+
+export async function resetMemberPassword(id: string, newPassword: string) {
+  await apiClient.post(
+    `/api/admin/members/${encodeURIComponent(id)}/reset-password`,
+    { newPassword },
+    { headers: { "X-CSRF-Protection": "1" } },
+  );
+}
+
+export async function unlinkMemberTelegram(input: {
+  memberId?: string;
+  phone?: string;
+}) {
+  const response = await apiClient.post<{ success: true; memberId: string }>(
+    "/api/admin/members/unlink-telegram",
+    input,
+    { headers: { "X-CSRF-Protection": "1" } },
+  );
+  return response.data.memberId;
+}
