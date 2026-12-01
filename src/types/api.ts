@@ -32,6 +32,9 @@ export interface ClubMessageBroadcast {
   total_recipients: number;
   success_count: number;
   failure_count: number;
+  applied_filters: Record<string, unknown>;
+  image_url: string | null;
+  image_file_id: string | null;
   createdAt: string;
   updatedAt: string;
 }
