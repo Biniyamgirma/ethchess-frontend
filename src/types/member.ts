@@ -94,10 +94,13 @@ export type Match = {
 export type BrilliantMove = {
   id: number;
   user_id: string | null;
+  user_full_name?: string | null;
   platform: string | null;
   move_url: string | null;
+  image_url: string | null;
   week_id?: number | null;
   createdAt: string;
+  submitted_date?: string | null;
   updatedAt: string;
   week_number: number | null;
   week_start?: string;

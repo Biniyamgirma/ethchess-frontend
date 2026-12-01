@@ -4,8 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { ArrowUpRight, ExternalLink, MoveUpRight, Trophy } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { MemberHero } from "@/components/layout/member-shell";
+import { BrilliantMoveCard } from "@/components/brilliant-moves/brilliant-move-card";
 import {
   MemberEmpty,
   MemberError,
@@ -20,7 +21,6 @@ import {
   useSubmitBrilliantMove,
   useVoteForBrilliantMove,
 } from "@/hooks/use-member-data";
-import { useMemberSession } from "@/hooks/use-member-session";
 
 const moveSchema = z.object({
   move_url: z.string().trim().url("Add a valid link to your move."),
@@ -36,7 +36,6 @@ export default function BrilliantMovesPage() {
   const moves = useBrilliantMoves();
   const submit = useSubmitBrilliantMove();
   const vote = useVoteForBrilliantMove();
-  const session = useMemberSession();
   const {
     register,
     handleSubmit,
@@ -122,87 +121,22 @@ export default function BrilliantMovesPage() {
         ) : null}
         {moves.data && moves.data.length > 0 ? (
           <div className="grid gap-3">
-            {moves.data.map((move) => {
-              const isOwnMove = move.user_id === session?.id;
-              const hasVoted = move.current_user_voted;
-              const url = safeHttpUrl(move.move_url);
-              return (
-                <Card key={move.id} className="shadow-none">
-                  <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#E2725B]/10 text-[#E2725B]">
-                        <Trophy className="size-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="font-heading font-bold">
-                          {move.platform || "Community move"}
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {move.total_votes} total{" "}
-                          {move.total_votes === 1 ? "vote" : "votes"} ·{" "}
-                          {move.admin_votes} Admin votes
-                          {move.week_number
-                            ? ` · Week ${move.week_number}`
-                            : ""}
-                        </p>
-                        {url ? (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-2 inline-flex max-w-full items-center gap-1 truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
-                          >
-                            Open the game{" "}
-                            <ExternalLink className="size-3.5 shrink-0" />
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Button
-                      variant={hasVoted || isOwnMove ? "secondary" : "outline"}
-                      className="min-h-11 shrink-0"
-                      disabled={
-                        isOwnMove ||
-                        vote.isPending
-                      }
-                      aria-label={
-                        isOwnMove
-                          ? "You cannot vote on your own move"
-                          : hasVoted
-                            ? `Remove your vote from ${move.platform || "this move"}`
-                            : `Vote for ${move.platform || "this move"}`
-                      }
-                      aria-pressed={hasVoted}
-                      onClick={() =>
-                        vote.mutate({ id: move.id, hasVoted })
-                      }
-                    >
-                      <MoveUpRight />
-                      {isOwnMove
-                        ? "Your move"
-                        : hasVoted
-                          ? "Remove vote"
-                          : "Vote"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
+            {moves.data.map((move) => (
+              <BrilliantMoveCard
+                key={move.id}
+                move={move}
+                isPending={vote.isPending}
+                onVote={() =>
+                  vote.mutate({
+                    id: move.id,
+                    hasVoted: move.current_user_voted,
+                  })
+                }
+              />
+            ))}
           </div>
         ) : null}
       </section>
     </>
   );
-}
-
-function safeHttpUrl(value: string | null) {
-  if (!value) return null;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
 }
