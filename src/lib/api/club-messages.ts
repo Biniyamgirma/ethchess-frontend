@@ -46,6 +46,19 @@ export async function getClubMessageBroadcasts() {
   return response.data.data;
 }
 
+export async function resumeClubMessageBroadcast(id: number) {
+  const response = await apiClient.post<
+    ApiResponse<{
+      id: number;
+      status: string;
+      total_recipients: number;
+      success_count: number;
+      failure_count: number;
+    }>
+  >(`/api/club-messages/${id}/resume`);
+  return response.data.data;
+}
+
 export async function broadcastClubMessage(input: {
   content: string;
   filters: ClubMessageFilters;

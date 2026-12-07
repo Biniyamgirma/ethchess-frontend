@@ -25,6 +25,7 @@ import {
   getActiveClubMessageDistricts,
   getClubMessageBroadcasts,
   previewClubMessageRecipients,
+  resumeClubMessageBroadcast,
   type ClubMessageFilters,
 } from "@/lib/api/club-messages";
 
@@ -35,6 +36,23 @@ const booleanFilterValue = (value: OptionalBoolean) =>
 
 const optionalRating = (value: string) =>
   value.trim() === "" ? undefined : Number(value);
+
+const getBroadcastNotification = (appliedFilters: Record<string, unknown>) => {
+  const value = appliedFilters.lastNotification;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  const notification = value as Record<string, unknown>;
+  if (typeof notification.message !== "string") return null;
+  return {
+    message: notification.message,
+    timestamp:
+      typeof notification.timestamp === "string" &&
+      !Number.isNaN(Date.parse(notification.timestamp))
+        ? notification.timestamp
+        : null,
+  };
+};
 
 export default function BroadcastMessagePage() {
   const [content, setContent] = useState("");
@@ -159,6 +177,16 @@ export default function BroadcastMessagePage() {
       await queryClient.invalidateQueries({ queryKey: ["club-message-broadcasts"] });
       await queryClient.invalidateQueries({
         queryKey: ["club-message-recipient-count"],
+      });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const resume = useMutation({
+    mutationFn: resumeClubMessageBroadcast,
+    onSuccess: async (result) => {
+      toast.success(`Broadcast ${result.id} queued to resume.`);
+      await queryClient.invalidateQueries({
+        queryKey: ["club-message-broadcasts"],
       });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -516,6 +544,28 @@ export default function BroadcastMessagePage() {
               <p className="whitespace-pre-wrap break-words">
                 {message.content || "Image-only broadcast"}
               </p>
+              {(() => {
+                const notification = getBroadcastNotification(
+                  message.applied_filters,
+                );
+                return notification ? (
+                  <div
+                    role="status"
+                    className={`rounded-md border p-3 text-sm ${
+                      message.status === "failed"
+                        ? "border-destructive/40 text-destructive"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    <p>{notification.message}</p>
+                    {notification.timestamp ? (
+                      <p className="mt-1 text-xs opacity-80">
+                        {format(new Date(notification.timestamp), "PPpp")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null;
+              })()}
               <details>
                 <summary className="cursor-pointer text-xs text-muted-foreground">
                   Applied filters
@@ -528,6 +578,18 @@ export default function BroadcastMessagePage() {
                 {message.success_count} sent · {message.failure_count} failed ·{" "}
                 {message.total_recipients} recipients
               </p>
+              {message.status === "failed" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={resume.isPending}
+                  onClick={() => resume.mutate(message.id)}
+                >
+                  {resume.isPending && resume.variables === message.id
+                    ? "Resuming..."
+                    : "Send remaining users"}
+                </Button>
+              ) : null}
             </CardContent>
           </Card>
         ))}
