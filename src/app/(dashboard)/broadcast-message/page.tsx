@@ -30,7 +30,9 @@ import {
 } from "@/lib/api/club-messages";
 
 type OptionalBoolean = "any" | "true" | "false";
-type ChessComPremiumOption = NonNullable<ClubMessageFilters["chessComPremium"]>;
+type ChessComStatusOption =
+  | NonNullable<ClubMessageFilters["chessComStatus"]>
+  | "all";
 
 const booleanFilterValue = (value: OptionalBoolean) =>
   value === "any" ? undefined : value === "true";
@@ -77,8 +79,8 @@ export default function BroadcastMessagePage() {
   const [minFollowers, setMinFollowers] = useState("");
   const [maxFollowers, setMaxFollowers] = useState("");
   const [servicePremium, setServicePremium] = useState<OptionalBoolean>("any");
-  const [chessComPremium, setChessComPremium] =
-    useState<ChessComPremiumOption>("all");
+  const [chessComStatus, setChessComStatus] =
+    useState<ChessComStatusOption>("all");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewed, setPreviewed] = useState<{
     fingerprint: string;
@@ -141,7 +143,7 @@ export default function BroadcastMessagePage() {
       ...(servicePremium !== "any"
         ? { servicePremium: booleanFilterValue(servicePremium) }
         : {}),
-      ...(chessComPremium !== "all" ? { chessComPremium } : {}),
+      ...(chessComStatus !== "all" ? { chessComStatus } : {}),
     };
   }, [
     district,
@@ -162,7 +164,7 @@ export default function BroadcastMessagePage() {
     minFollowers,
     maxFollowers,
     servicePremium,
-    chessComPremium,
+    chessComStatus,
   ]);
   const filterFingerprint = JSON.stringify(filters);
   const hasFreshPreview = previewed?.fingerprint === filterFingerprint;
@@ -311,7 +313,7 @@ export default function BroadcastMessagePage() {
     setMinFollowers("");
     setMaxFollowers("");
     setServicePremium("any");
-    setChessComPremium("all");
+    setChessComStatus("all");
   };
 
   return (
@@ -676,19 +678,28 @@ export default function BroadcastMessagePage() {
               </label>
 
               <label className="grid max-w-sm gap-2 text-sm">
-                Chess.com premium
+                Chess.com status
                 <select
-                  value={chessComPremium}
-                  onChange={(event) =>
-                    setChessComPremium(
-                      event.target.value as ChessComPremiumOption,
-                    )
-                  }
+                  value={chessComStatus}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (
+                      value === "all" ||
+                      value === "premium" ||
+                      value === "basic" ||
+                      value === "staff" ||
+                      value === "mod"
+                    ) {
+                      setChessComStatus(value);
+                    }
+                  }}
                   className="rounded-md border bg-background px-2 py-1"
                 >
                   <option value="all">All</option>
                   <option value="premium">Premium</option>
-                  <option value="non-premium">Non-premium (basic)</option>
+                  <option value="basic">Basic</option>
+                  <option value="staff">Staff</option>
+                  <option value="mod">Moderator</option>
                 </select>
               </label>
             </div>

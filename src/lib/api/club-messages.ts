@@ -11,6 +11,7 @@ export interface ClubMessageFilters {
   maxRating?: number;
   servicePremium?: boolean;
   chessComPremium?: "premium" | "non-premium" | "all";
+  chessComStatus?: "premium" | "basic" | "staff" | "mod";
   lastOnlineFrom?: string;
   lastOnlineTo?: string;
   activeLastDays?: number;
