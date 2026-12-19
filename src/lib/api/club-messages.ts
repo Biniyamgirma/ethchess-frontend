@@ -10,7 +10,17 @@ export interface ClubMessageFilters {
   minRating?: number;
   maxRating?: number;
   servicePremium?: boolean;
-  chessComPremium?: boolean;
+  chessComPremium?: "premium" | "non-premium" | "all";
+  lastOnlineFrom?: string;
+  lastOnlineTo?: string;
+  activeLastDays?: number;
+  lastPlayedMode?: "rapid" | "blitz" | "bullet" | "daily";
+  lastPlayedFrom?: string;
+  lastPlayedTo?: string;
+  chessComJoinedFrom?: string;
+  chessComJoinedTo?: string;
+  minFollowers?: number;
+  maxFollowers?: number;
 }
 
 export interface ActiveDistrict {
@@ -34,9 +44,9 @@ export async function getActiveClubMessageDistricts() {
 
 export async function previewClubMessageRecipients(filters: ClubMessageFilters) {
   const response = await apiClient.post<
-    ApiResponse<{ recipient_count: number }>
+    ApiResponse<{ recipient_count: number; preview_token: string }>
   >("/api/club-messages/preview", { filters });
-  return response.data.data.recipient_count;
+  return response.data.data;
 }
 
 export async function getClubMessageBroadcasts() {
@@ -61,12 +71,12 @@ export async function resumeClubMessageBroadcast(id: number) {
 
 export async function broadcastClubMessage(input: {
   content: string;
-  filters: ClubMessageFilters;
+  previewToken: string;
   image: File | null;
 }) {
   const formData = new FormData();
   formData.append("content", input.content);
-  formData.append("filters", JSON.stringify(input.filters));
+  formData.append("previewToken", input.previewToken);
   if (input.image) formData.append("image", input.image);
 
   const response = await apiClient.post<

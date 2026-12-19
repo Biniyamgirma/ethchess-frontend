@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   LayoutDashboard,
   MapPin,
+  MessageCircle,
   MessageSquareText,
   ShieldCheck,
   Settings,
@@ -26,6 +27,7 @@ export const navSections: NavSection[] = [
     items: [
       { title: "Members", href: "/members", icon: Users },
       { title: "Venue owners", href: "/venue-owners", icon: Store },
+      { title: "Message one person", href: "/message-one", icon: MessageCircle },
     ],
   },
   {

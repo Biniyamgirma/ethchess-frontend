@@ -30,6 +30,7 @@ import {
 } from "@/lib/api/club-messages";
 
 type OptionalBoolean = "any" | "true" | "false";
+type ChessComPremiumOption = NonNullable<ClubMessageFilters["chessComPremium"]>;
 
 const booleanFilterValue = (value: OptionalBoolean) =>
   value === "any" ? undefined : value === "true";
@@ -61,15 +62,28 @@ export default function BroadcastMessagePage() {
   const [gender, setGender] = useState<("male" | "female")[]>([]);
   const [joinedFrom, setJoinedFrom] = useState("");
   const [joinedTo, setJoinedTo] = useState("");
+  const [chessComJoinedFrom, setChessComJoinedFrom] = useState("");
+  const [chessComJoinedTo, setChessComJoinedTo] = useState("");
+  const [lastOnlineFrom, setLastOnlineFrom] = useState("");
+  const [lastOnlineTo, setLastOnlineTo] = useState("");
+  const [activeLastDays, setActiveLastDays] = useState("");
+  const [lastPlayedMode, setLastPlayedMode] =
+    useState<ClubMessageFilters["lastPlayedMode"]>();
+  const [lastPlayedFrom, setLastPlayedFrom] = useState("");
+  const [lastPlayedTo, setLastPlayedTo] = useState("");
   const [ratingType, setRatingType] = useState<ClubMessageFilters["ratingType"]>();
   const [minRating, setMinRating] = useState("");
   const [maxRating, setMaxRating] = useState("");
+  const [minFollowers, setMinFollowers] = useState("");
+  const [maxFollowers, setMaxFollowers] = useState("");
   const [servicePremium, setServicePremium] = useState<OptionalBoolean>("any");
-  const [chessComPremium, setChessComPremium] = useState<OptionalBoolean>("any");
+  const [chessComPremium, setChessComPremium] =
+    useState<ChessComPremiumOption>("all");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewed, setPreviewed] = useState<{
     fingerprint: string;
     count: number;
+    previewToken: string;
   } | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -97,29 +111,56 @@ export default function BroadcastMessagePage() {
   const filters = useMemo<ClubMessageFilters>(() => {
     const min = optionalRating(minRating);
     const max = optionalRating(maxRating);
+    const minFollowerCount = optionalRating(minFollowers);
+    const maxFollowerCount = optionalRating(maxFollowers);
+    const activeDays = optionalRating(activeLastDays);
     return {
       ...(district.length ? { district } : {}),
       ...(gender.length ? { gender } : {}),
       ...(joinedFrom ? { joinedFrom } : {}),
       ...(joinedTo ? { joinedTo } : {}),
+      ...(chessComJoinedFrom ? { chessComJoinedFrom } : {}),
+      ...(chessComJoinedTo ? { chessComJoinedTo } : {}),
+      ...(lastOnlineFrom ? { lastOnlineFrom } : {}),
+      ...(lastOnlineTo ? { lastOnlineTo } : {}),
+      ...(activeDays !== undefined ? { activeLastDays: activeDays } : {}),
+      ...(lastPlayedFrom ? { lastPlayedFrom } : {}),
+      ...(lastPlayedTo ? { lastPlayedTo } : {}),
+      ...(lastPlayedMode && (lastPlayedFrom || lastPlayedTo)
+        ? { lastPlayedMode }
+        : {}),
       ...(ratingType ? { ratingType } : {}),
       ...(min !== undefined ? { minRating: min } : {}),
       ...(max !== undefined ? { maxRating: max } : {}),
+      ...(minFollowerCount !== undefined
+        ? { minFollowers: minFollowerCount }
+        : {}),
+      ...(maxFollowerCount !== undefined
+        ? { maxFollowers: maxFollowerCount }
+        : {}),
       ...(servicePremium !== "any"
         ? { servicePremium: booleanFilterValue(servicePremium) }
         : {}),
-      ...(chessComPremium !== "any"
-        ? { chessComPremium: booleanFilterValue(chessComPremium) }
-        : {}),
+      ...(chessComPremium !== "all" ? { chessComPremium } : {}),
     };
   }, [
     district,
     gender,
     joinedFrom,
     joinedTo,
+    chessComJoinedFrom,
+    chessComJoinedTo,
+    lastOnlineFrom,
+    lastOnlineTo,
+    activeLastDays,
+    lastPlayedMode,
+    lastPlayedFrom,
+    lastPlayedTo,
     ratingType,
     minRating,
     maxRating,
+    minFollowers,
+    maxFollowers,
     servicePremium,
     chessComPremium,
   ]);
@@ -128,6 +169,9 @@ export default function BroadcastMessagePage() {
   const characterLimit = image ? 1024 : 4096;
   const parsedMinRating = optionalRating(minRating);
   const parsedMaxRating = optionalRating(maxRating);
+  const parsedMinFollowers = optionalRating(minFollowers);
+  const parsedMaxFollowers = optionalRating(maxFollowers);
+  const parsedActiveLastDays = optionalRating(activeLastDays);
   const hasRatingBound =
     parsedMinRating !== undefined || parsedMaxRating !== undefined;
   const hasInvalidRating =
@@ -140,13 +184,34 @@ export default function BroadcastMessagePage() {
     (parsedMinRating !== undefined &&
       parsedMaxRating !== undefined &&
       parsedMinRating > parsedMaxRating);
+  const hasInvalidDateRange = (from: string, to: string) =>
+    !!from && !!to && from > to;
+  const hasInvalidFilters =
+    hasInvalidRating ||
+    hasInvalidDateRange(joinedFrom, joinedTo) ||
+    hasInvalidDateRange(chessComJoinedFrom, chessComJoinedTo) ||
+    hasInvalidDateRange(lastOnlineFrom, lastOnlineTo) ||
+    hasInvalidDateRange(lastPlayedFrom, lastPlayedTo) ||
+    ((!!lastPlayedFrom || !!lastPlayedTo) && !lastPlayedMode) ||
+    (!!lastPlayedMode && !lastPlayedFrom && !lastPlayedTo) ||
+    (parsedMinFollowers !== undefined &&
+      (!Number.isInteger(parsedMinFollowers) || parsedMinFollowers < 0)) ||
+    (parsedMaxFollowers !== undefined &&
+      (!Number.isInteger(parsedMaxFollowers) || parsedMaxFollowers < 0)) ||
+    (parsedMinFollowers !== undefined &&
+      parsedMaxFollowers !== undefined &&
+      parsedMinFollowers > parsedMaxFollowers) ||
+    (activeLastDays.trim() !== "" &&
+      (!Number.isInteger(parsedActiveLastDays) ||
+        (parsedActiveLastDays ?? 0) < 1));
   const imageTooLarge = image !== null && image.size > 10 * 1024 * 1024;
   const canSubmit =
     (!!content.trim() || !!image) &&
     content.trim().length <= characterLimit &&
     !imageTooLarge &&
-    !hasInvalidRating &&
+    !hasInvalidFilters &&
     hasFreshPreview &&
+    !!previewed?.previewToken &&
     (previewed?.count ?? 0) > 0;
 
   useEffect(() => {
@@ -162,8 +227,12 @@ export default function BroadcastMessagePage() {
   const preview = useMutation({
     mutationFn: (input: { filters: ClubMessageFilters; fingerprint: string }) =>
       previewClubMessageRecipients(input.filters),
-    onSuccess: (count, input) =>
-      setPreviewed({ fingerprint: input.fingerprint, count }),
+    onSuccess: (result, input) =>
+      setPreviewed({
+        fingerprint: input.fingerprint,
+        count: result.recipient_count,
+        previewToken: result.preview_token,
+      }),
   });
   const send = useMutation({
     mutationFn: broadcastClubMessage,
@@ -222,6 +291,27 @@ export default function BroadcastMessagePage() {
         ? current.filter((item) => item !== value)
         : [...current, value],
     );
+  };
+  const resetFilters = () => {
+    setDistrict([]);
+    setGender([]);
+    setJoinedFrom("");
+    setJoinedTo("");
+    setChessComJoinedFrom("");
+    setChessComJoinedTo("");
+    setLastOnlineFrom("");
+    setLastOnlineTo("");
+    setActiveLastDays("");
+    setLastPlayedMode(undefined);
+    setLastPlayedFrom("");
+    setLastPlayedTo("");
+    setRatingType(undefined);
+    setMinRating("");
+    setMaxRating("");
+    setMinFollowers("");
+    setMaxFollowers("");
+    setServicePremium("any");
+    setChessComPremium("all");
   };
 
   return (
@@ -370,6 +460,123 @@ export default function BroadcastMessagePage() {
               </div>
 
               <div className="space-y-2">
+                <p className="text-sm font-medium">Chess.com last online</p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    From
+                    <input
+                      type="date"
+                      value={lastOnlineFrom}
+                      onChange={(event) => setLastOnlineFrom(event.target.value)}
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    To
+                    <input
+                      type="date"
+                      value={lastOnlineTo}
+                      onChange={(event) => setLastOnlineTo(event.target.value)}
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                </div>
+                <label className="grid max-w-sm gap-1 text-xs text-muted-foreground">
+                  Active in the last
+                  <select
+                    value={activeLastDays}
+                    onChange={(event) => setActiveLastDays(event.target.value)}
+                    className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                  >
+                    <option value="">Any time</option>
+                    <option value="7">7 days</option>
+                    <option value="30">30 days</option>
+                    <option value="90">90 days</option>
+                    <option value="365">365 days</option>
+                  </select>
+                </label>
+                {hasInvalidDateRange(lastOnlineFrom, lastOnlineTo) ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    The start date must be on or before the end date.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Chess.com joined</p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    From
+                    <input
+                      type="date"
+                      value={chessComJoinedFrom}
+                      onChange={(event) =>
+                        setChessComJoinedFrom(event.target.value)
+                      }
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    To
+                    <input
+                      type="date"
+                      value={chessComJoinedTo}
+                      onChange={(event) =>
+                        setChessComJoinedTo(event.target.value)
+                      }
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="club-last-played-mode">Last played on Chess.com</Label>
+                <select
+                  id="club-last-played-mode"
+                  value={lastPlayedMode ?? ""}
+                  onChange={(event) =>
+                    setLastPlayedMode(
+                      (event.target.value || undefined) as ClubMessageFilters["lastPlayedMode"],
+                    )
+                  }
+                  className="block rounded-md border bg-background px-2 py-1 text-sm"
+                >
+                  <option value="">Choose game mode</option>
+                  <option value="rapid">Rapid</option>
+                  <option value="blitz">Blitz</option>
+                  <option value="bullet">Bullet</option>
+                  <option value="daily">Daily</option>
+                </select>
+                <div className="flex flex-wrap gap-3">
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    From
+                    <input
+                      type="date"
+                      value={lastPlayedFrom}
+                      onChange={(event) => setLastPlayedFrom(event.target.value)}
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    To
+                    <input
+                      type="date"
+                      value={lastPlayedTo}
+                      onChange={(event) => setLastPlayedTo(event.target.value)}
+                      className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                </div>
+                {((!!lastPlayedFrom || !!lastPlayedTo) && !lastPlayedMode) ||
+                (lastPlayedMode && !lastPlayedFrom && !lastPlayedTo) ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    Choose a game mode and at least one last-played date.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="club-rating-type">Chess.com rating</Label>
                 <select
                   id="club-rating-type"
@@ -418,6 +625,41 @@ export default function BroadcastMessagePage() {
                 ) : null}
               </div>
 
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Chess.com followers</p>
+                <div className="flex gap-3">
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Minimum
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={minFollowers}
+                      onChange={(event) => setMinFollowers(event.target.value)}
+                      className="w-28 rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted-foreground">
+                    Maximum
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={maxFollowers}
+                      onChange={(event) => setMaxFollowers(event.target.value)}
+                      className="w-28 rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+                    />
+                  </label>
+                </div>
+                {parsedMinFollowers !== undefined &&
+                  parsedMaxFollowers !== undefined &&
+                  parsedMinFollowers > parsedMaxFollowers ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      Minimum followers must not exceed maximum followers.
+                    </p>
+                  ) : null}
+              </div>
+
               <label className="grid max-w-sm gap-2 text-sm">
                 Our service premium
                 <select
@@ -438,13 +680,15 @@ export default function BroadcastMessagePage() {
                 <select
                   value={chessComPremium}
                   onChange={(event) =>
-                    setChessComPremium(event.target.value as OptionalBoolean)
+                    setChessComPremium(
+                      event.target.value as ChessComPremiumOption,
+                    )
                   }
                   className="rounded-md border bg-background px-2 py-1"
                 >
-                  <option value="any">Any</option>
-                  <option value="true">Premium</option>
-                  <option value="false">Not premium</option>
+                  <option value="all">All</option>
+                  <option value="premium">Premium</option>
+                  <option value="non-premium">Non-premium (basic)</option>
                 </select>
               </label>
             </div>
@@ -454,7 +698,7 @@ export default function BroadcastMessagePage() {
             <Button
               type="button"
               variant="outline"
-              disabled={preview.isPending || districts.isError || hasInvalidRating}
+              disabled={preview.isPending || districts.isError || hasInvalidFilters}
               onClick={() =>
                 preview.mutate({ filters, fingerprint: filterFingerprint })
               }
@@ -464,7 +708,7 @@ export default function BroadcastMessagePage() {
             {hasFreshPreview ? (
               <p role="status" className="text-sm text-muted-foreground">
                 {previewed?.count === 0
-                  ? "No Telegram users match these filters."
+                  ? "No users match these filters."
                   : `${previewed?.count ?? 0} Telegram users match.`}
               </p>
             ) : (
@@ -487,6 +731,9 @@ export default function BroadcastMessagePage() {
               Send broadcast
             </Button>
           </div>
+          <Button type="button" variant="outline" onClick={resetFilters}>
+            Reset filters
+          </Button>
           {send.isError ? (
             <p role="alert" className="text-sm text-destructive">
               Could not start broadcast: {send.error.message}
@@ -625,7 +872,12 @@ export default function BroadcastMessagePage() {
               disabled={!canSubmit || send.isPending}
               onClick={(event) => {
                 event.preventDefault();
-                send.mutate({ content: content.trim(), filters, image });
+                if (!previewed) return;
+                send.mutate({
+                  content: content.trim(),
+                  previewToken: previewed.previewToken,
+                  image,
+                });
               }}
             >
               {send.isPending ? "Queuing..." : "Confirm send"}

@@ -18,6 +18,7 @@ const labels: Record<string, string> = {
   venues: "Venues",
   "brilliant-moves": "Brilliant Move",
   "broadcast-message": "Broadcast Message",
+  "message-one": "Message One Person",
   bookings: "Bookings",
   settings: "Settings",
 };

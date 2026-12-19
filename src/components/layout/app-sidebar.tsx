@@ -59,6 +59,9 @@ export function AppSidebar() {
         if (item.href === "/broadcast-message") {
           return (adminAccess.data?.admin_level ?? 0) > 10;
         }
+        if (item.href === "/message-one") {
+          return (adminAccess.data?.admin_level ?? 0) > 10;
+        }
         return true;
       }),
     }))
