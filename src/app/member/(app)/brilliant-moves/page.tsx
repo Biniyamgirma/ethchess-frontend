@@ -34,6 +34,7 @@ export default function BrilliantMovesPage() {
     refetchInterval: 60_000,
   });
   const moves = useBrilliantMoves();
+  const activeMoves = moves.data?.filter((move) => move.is_deleted !== 1);
   const submit = useSubmitBrilliantMove();
   const vote = useVoteForBrilliantMove();
   const {
@@ -113,15 +114,15 @@ export default function BrilliantMovesPage() {
           <MemberLoading label="Loading the community moves..." />
         ) : null}
         {moves.isError ? <MemberError message={moves.error.message} /> : null}
-        {moves.data?.length === 0 ? (
+        {activeMoves?.length === 0 ? (
           <MemberEmpty
             title="Nothing here yet. Go make some moves."
             description="Be the first to share a link with the community."
           />
         ) : null}
-        {moves.data && moves.data.length > 0 ? (
+        {activeMoves && activeMoves.length > 0 ? (
           <div className="grid gap-3">
-            {moves.data.map((move) => (
+            {activeMoves.map((move) => (
               <BrilliantMoveCard
                 key={move.id}
                 move={move}
