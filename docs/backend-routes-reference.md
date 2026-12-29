@@ -63,8 +63,8 @@ This is a route-by-route reference transcribed from `ethchess-backend/src/server
 
 ## Brilliant moves — `/api/brilliant-moves`
 
-Weekly admin list/feature/announce routes require an admin database role above
-5. Feature and announce actions are rate limited.
+Weekly admin list/feature/delete/announce routes require an admin database role
+above 5. Feature, delete, and announce actions are rate limited.
 
 | Method | Path                                      | Access                       | Request                                                                                                                                    | Response / notes                             |
 | ------ | ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
@@ -76,6 +76,7 @@ Weekly admin list/feature/announce routes require an admin database role above
 | GET    | `/api/brilliant-moves/winners`             | Authenticated admin/member   | None                                                                                                                                       | Lists announced weekly winners.              |
 | GET    | `/api/brilliant-moves/latest-winner`       | Authenticated admin/member   | None                                                                                                                                       | Returns the latest announced winner.         |
 | GET    | `/api/brilliant-moves/admin/this-week`    | Admin role > 5               | None                                                                                                                                       | Current-week moves sorted by vote count.     |
+| DELETE | `/api/brilliant-moves/admin/:id`           | Admin role > 5               | Positive integer `:id`; current-week submissions only.                                                                                     | Sets `is_deleted` to `1`; submission remains in the database and is hidden from user lists. |
 | PATCH  | `/api/brilliant-moves/admin/:id/featured` | Admin role > 5               | Positive integer `:id`; strict `{ is_featured: boolean }` body.                                                                            | Selects/replaces the featured move.          |
 | POST   | `/api/brilliant-moves/admin/announce-winner` | Admin role > 5            | Empty JSON body.                                                                                                                           | Manually publishes the current week's winner using the scheduled-job logic. |
 | PATCH  | `/api/brilliant-moves/:id/admin-vote`     | Authenticated admin          | `:id` + optional `{ vote?, vote_type? }`; vote must be 0–5 if provided; type is `upvote`, `downvote`, or `star`. `brilliantMoveVoteSchema` | Admin voting action.                         |

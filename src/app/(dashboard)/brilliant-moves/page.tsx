@@ -3,6 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { BrilliantMoveCard } from "@/components/brilliant-moves/brilliant-move-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -20,6 +30,7 @@ import {
   getThisWeeksBrilliantMoves,
   getWeeklyBrilliantMoveWinners,
   selectAdminWeeklyWinner,
+  softDeleteAdminCurrentWeekBrilliantMove,
   setBrilliantMoveVote,
   type BrilliantMoveSort,
   type PaginatedBrilliantMoves,
@@ -42,6 +53,7 @@ export default function BrilliantMovesPage() {
   const [tab, setTab] = useState("this-week");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<BrilliantMoveSort>("newest");
+  const [moveToDelete, setMoveToDelete] = useState<BrilliantMove | null>(null);
   const queryClient = useQueryClient();
   const adminAccess = useQuery({
     queryKey: ["current-admin-access"],
@@ -85,6 +97,26 @@ export default function BrilliantMovesPage() {
       toast.success(`Winner announced for the week of ${winner.week_start}.`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.adminThisWeek }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.winners }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-brilliant-moves", "latest-winner"],
+        }),
+      ]);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const deleteMove = useMutation({
+    mutationFn: softDeleteAdminCurrentWeekBrilliantMove,
+    onSuccess: async () => {
+      setMoveToDelete(null);
+      toast.success("Brilliant move deleted.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.adminThisWeek }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.thisWeek }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-brilliant-moves", "all"],
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.winners }),
         queryClient.invalidateQueries({
           queryKey: ["admin-brilliant-moves", "latest-winner"],
@@ -230,6 +262,14 @@ export default function BrilliantMovesPage() {
               winnerSelectionDisabled={
                 adminThisWeek.data?.some((move) => move.is_winner) ?? false
               }
+              onDeleteMove={
+                canManageWeeklyMoves
+                  ? (move) => setMoveToDelete(move)
+                  : undefined
+              }
+              deletePendingId={
+                deleteMove.isPending ? deleteMove.variables : null
+              }
             />
           </div>
         </TabsContent>
@@ -306,6 +346,37 @@ export default function BrilliantMovesPage() {
           />
         </TabsContent>
       </Tabs>
+      <AlertDialog
+        open={moveToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteMove.isPending) setMoveToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this brilliant move?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will hide the move from users and mark it as deleted in the
+              database. The submission will not be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMove.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={!moveToDelete || deleteMove.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (moveToDelete) deleteMove.mutate(moveToDelete.id);
+              }}
+            >
+              {deleteMove.isPending ? "Deleting..." : "Delete move"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -318,6 +389,8 @@ function MoveList({
   votePending,
   onVote,
   onSelectWinner,
+  onDeleteMove,
+  deletePendingId = null,
   winnerSelectionPendingId = null,
   winnerSelectionDisabled = false,
 }: {
@@ -328,6 +401,8 @@ function MoveList({
   votePending: boolean;
   onVote: (move: BrilliantMove) => void;
   onSelectWinner?: (move: BrilliantMove) => void;
+  onDeleteMove?: (move: BrilliantMove) => void;
+  deletePendingId?: number | null;
   winnerSelectionPendingId?: number | null;
   winnerSelectionDisabled?: boolean;
 }) {
@@ -363,23 +438,39 @@ function MoveList({
             isPending={votePending}
             onVote={() => onVote(move)}
           />
-          {onSelectWinner ? (
-            <Button
-              type="button"
-              variant={move.is_featured ? "secondary" : "outline"}
-              disabled={
-                winnerSelectionDisabled ||
-                (winnerSelectionPendingId !== null &&
-                  winnerSelectionPendingId !== undefined)
-              }
-              onClick={() => onSelectWinner(move)}
-            >
-              {winnerSelectionPendingId === move.id
-                ? "Selecting..."
-                : move.is_featured
-                  ? "Selected as this week's winner"
-                  : "Select as this week's winner"}
-            </Button>
+          {onSelectWinner || onDeleteMove ? (
+            <div className="flex flex-wrap gap-2">
+              {onSelectWinner ? (
+                <Button
+                  type="button"
+                  variant={move.is_featured ? "secondary" : "outline"}
+                  disabled={
+                    winnerSelectionDisabled ||
+                    (winnerSelectionPendingId !== null &&
+                      winnerSelectionPendingId !== undefined)
+                  }
+                  onClick={() => onSelectWinner(move)}
+                >
+                  {winnerSelectionPendingId === move.id
+                    ? "Selecting..."
+                    : move.is_featured
+                      ? "Selected as this week's winner"
+                      : "Select as this week's winner"}
+                </Button>
+              ) : null}
+              {onDeleteMove ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={
+                    deletePendingId !== null && deletePendingId !== undefined
+                  }
+                  onClick={() => onDeleteMove(move)}
+                >
+                  {deletePendingId === move.id ? "Deleting..." : "Delete move"}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ))}

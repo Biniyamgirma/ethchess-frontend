@@ -65,6 +65,13 @@ export async function getAdminThisWeeksBrilliantMoves() {
   return response.data.data;
 }
 
+export async function softDeleteAdminCurrentWeekBrilliantMove(id: number) {
+  const response = await apiClient.delete<ApiResponse<BrilliantMove>>(
+    `/api/brilliant-moves/admin/${id}`,
+  );
+  return response.data.data;
+}
+
 export async function setAdminFeaturedBrilliantMove(
   id: number,
   isFeatured: boolean,
